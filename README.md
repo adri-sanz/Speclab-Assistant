@@ -7,7 +7,7 @@ SpecLab es un asistente conversacional que transforma una idea inicial, posiblem
 
 Ambos documentos se muestran en la aplicación y se descargan en Markdown. Como ampliación, las historias de usuario se exportan a un CSV preparado para importarlo en Jira.
 
-**Aplicación desplegada:** _(añadir enlace de Streamlit Community Cloud)_
+**Aplicación desplegada:** [_(añadir enlace de Streamlit Community Cloud)_](https://speclab-assistant-plna.streamlit.app/)
 
 Tecnologías: Python, Streamlit, LangChain, Pydantic, ChromaDB y Google Gemini. No se usan agentes ni LangGraph: el código de Python decide en cada momento qué cadena se ejecuta.
 
