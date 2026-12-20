@@ -41,12 +41,26 @@ PRD_PROMPT = ChatPromptTemplate.from_messages([
     ("human", "Genera el PRD con la información acordada."),
 ])
 
+CONSULTAS_RAG_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", "Preparas las búsquedas en un corpus de fichas técnicas sobre lenguajes, frameworks "
+     "de backend y frontend, bases de datos, APIs, arquitectura, seguridad, calidad, despliegue "
+     "e integración de tecnologías. A partir del PRD y de las preferencias técnicas, devuelve "
+     "entre dos y seis consultas breves en español. Dedica una consulta a cada tecnología "
+     "elegida o claramente necesaria; añade otra sobre cómo integrarlas y, si procede, otra "
+     "sobre la necesidad técnica principal del producto, como seguridad o tiempo real. No "
+     "incluyas tecnologías que la persona usuaria haya descartado."),
+    ("human", "PRD:\n{prd}\n\nPreferencias y restricciones técnicas:\n{preferencias}"),
+])
+
 DOCUMENTO_TECNICO_PROMPT = ChatPromptTemplate.from_messages([
     ("system", "Genera un documento técnico estructurado para el PRD proporcionado. Usa el contexto "
      "documental exclusivamente como fuente técnica. Distingue las decisiones confirmadas, "
      "las recomendaciones y lo pendiente. No atribuyas una afirmación al corpus si no aparece "
      "en los fragmentos. Si el contexto es insuficiente, indícalo en decisiones pendientes. "
-     "Devuelve solamente datos que cumplan el esquema solicitado."),
+     "Devuelve solamente datos que cumplan el esquema solicitado. El estado de cada tecnología "
+     "es «confirmada» si la persona usuaria la ha elegido, «propuesta» si la recomiendas tú y "
+     "«pendiente» si falta decidirla. En fuentes cita solo rutas que aparezcan en las etiquetas "
+     "[Fuente: ...] del contexto, copiadas exactamente, y explica para qué se han usado."),
     ("human", "PRD:\n{prd}\n\nPreferencias y restricciones expresadas durante la conversación:\n"
      "{preferencias}\n\nContexto técnico recuperado:\n{contexto}"),
 ])

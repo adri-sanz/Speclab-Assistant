@@ -4,8 +4,13 @@ from langchain_core.messages import BaseMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from config import RAZONAMIENTO_CHAT
-from esquemas import PRD
-from prompts import CONVERSACION_PRODUCTO_PROMPT, CONVERSACION_TECNICA_PROMPT, PRD_PROMPT
+from esquemas import PRD, ConsultasRAG, DocumentoTecnico
+from prompts import (CONSULTAS_RAG_PROMPT, CONVERSACION_PRODUCTO_PROMPT, CONVERSACION_TECNICA_PROMPT,
+                     DOCUMENTO_TECNICO_PROMPT, PRD_PROMPT)
+
+
+class FuenteNoRecuperada(ValueError):
+    """El documento técnico cita una fuente que no estaba en el contexto recuperado."""
 
 
 def responder_conversacion(mensaje: str, historial: list[BaseMessage], fase: str,
@@ -36,5 +41,35 @@ def generar_prd(historial: list[BaseMessage], llm: ChatGoogleGenerativeAI) -> PR
     return prd
 
 
-def generar_documento_tecnico(prd_markdown: str, preferencias: str, contexto: str, llm):
-    pass
+def planificar_consultas(prd_markdown: str, preferencias: str, llm: ChatGoogleGenerativeAI) -> list[str]:
+    """Decide qué buscar en el corpus: una consulta por tecnología o tema relevante."""
+    # Copia del modelo con poco razonamiento: with_structured_output descarta lo añadido con bind.
+    llm_rapido = llm.model_copy(update={"reasoning_effort": RAZONAMIENTO_CHAT})
+    cadena = CONSULTAS_RAG_PROMPT | llm_rapido.with_structured_output(ConsultasRAG)
+    resultado = cadena.invoke({"prd": prd_markdown, "preferencias": preferencias})
+    consultas = list(dict.fromkeys(c.strip() for c in resultado.consultas if c.strip()))
+    if not consultas:
+        raise ValueError("No se han obtenido consultas para el corpus.")
+    print(f"[rag] consultas: {consultas}", flush=True)
+    return consultas
+
+
+def generar_documento_tecnico(prd_markdown: str, preferencias: str, contexto: str,
+                              llm: ChatGoogleGenerativeAI,
+                              fuentes_permitidas: set[str] | None = None) -> DocumentoTecnico:
+    """Genera el documento técnico validado y comprueba que solo cita fuentes recuperadas."""
+    cadena = DOCUMENTO_TECNICO_PROMPT | llm.with_structured_output(DocumentoTecnico)
+    inicio = perf_counter()
+    documento = cadena.invoke({
+        "prd": prd_markdown,
+        "preferencias": preferencias or "No se han expresado preferencias técnicas.",
+        "contexto": contexto or "No se ha recuperado contexto del corpus."})
+    for fuente in documento.fuentes:
+        fuente.fuente = fuente.fuente.strip().removeprefix("corpus/")
+    if fuentes_permitidas is not None:
+        ajenas = [f.fuente for f in documento.fuentes if f.fuente not in fuentes_permitidas]
+        if ajenas:
+            raise FuenteNoRecuperada(f"Cita fuentes que no se han recuperado: {', '.join(ajenas)}")
+    print(f"[tecnico] {perf_counter() - inicio:.1f} s | {len(documento.tecnologias)} tecnologías | "
+          f"{len(documento.fuentes)} fuentes citadas", flush=True)
+    return documento

@@ -1,5 +1,5 @@
 """Exportaciones deterministas desde datos validados: no requieren un LLM."""
-from esquemas import PRD
+from esquemas import PRD, DocumentoTecnico
 
 
 def _celda(texto: str) -> str:
@@ -25,8 +25,26 @@ def prd_a_markdown(prd: PRD) -> str:
     return "\n".join(lineas) + "\n"
 
 
-def documento_tecnico_a_markdown(documento) -> str:
-    pass
+def documento_tecnico_a_markdown(documento: DocumentoTecnico) -> str:
+    """Convierte un documento técnico validado en Markdown, con el formato del ejemplo."""
+    lineas = ["# Documento técnico", "", "## 1. Contexto y restricciones", "",
+              documento.contexto_restricciones.strip(), "", "## 2. Tecnologías seleccionadas"]
+    for tecnologia in documento.tecnologias:
+        lineas += ["", f"### {tecnologia.nombre.strip()}", "",
+                   f"**Estado:** {tecnologia.estado}.", "",
+                   f"**Función:** {tecnologia.funcion.strip()}", "",
+                   f"**Justificación:** {tecnologia.justificacion.strip()}"]
+    lineas += ["", "## 3. Organización e integración de componentes", "",
+               documento.organizacion_integracion.strip(), "", "## 4. Reglas de desarrollo", ""]
+    lineas += [f"- {regla.strip()}" for regla in documento.reglas_desarrollo]
+    lineas += ["", "## 5. Fuentes y decisiones pendientes", ""]
+    if documento.fuentes:
+        lineas += [f"- **{fuente.fuente}:** {fuente.uso.strip()}" for fuente in documento.fuentes]
+    else:
+        lineas.append("- No se ha utilizado información del corpus.")
+    lineas += ["", "**Decisiones pendientes**", ""]
+    lineas += [f"- {decision.strip()}" for decision in documento.decisiones_pendientes] or ["- Ninguna."]
+    return "\n".join(lineas) + "\n"
 
 
 def historias_a_csv(prd) -> str:

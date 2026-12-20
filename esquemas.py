@@ -3,7 +3,11 @@
 Las clases internas describen sus elementos. Los campos son obligatorios;
 Pydantic comprueba los tipos, pero no la corrección del contenido generado.
 """
-from pydantic import BaseModel, model_validator
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+from config import MAX_CONSULTAS_RAG
 
 
 class PRD(BaseModel):
@@ -52,7 +56,7 @@ class DocumentoTecnico(BaseModel):
         nombre: str
         funcion: str
         justificacion: str
-        estado: str
+        estado: Literal["confirmada", "propuesta", "pendiente"]
 
     class FuenteTecnica(BaseModel):
         fuente: str
@@ -64,3 +68,19 @@ class DocumentoTecnico(BaseModel):
     reglas_desarrollo: list[str]
     fuentes: list[FuenteTecnica]
     decisiones_pendientes: list[str]
+
+    @model_validator(mode="after")
+    def comprobar_tecnologias(self) -> "DocumentoTecnico":
+        """Rechaza un documento sin tecnologías o con tecnologías repetidas."""
+        if not self.tecnologias:
+            raise ValueError("El documento técnico necesita al menos una tecnología.")
+        nombres = [tecnologia.nombre.strip().lower() for tecnologia in self.tecnologias]
+        if len(set(nombres)) != len(nombres):
+            raise ValueError("Hay tecnologías repetidas en el documento técnico.")
+        return self
+
+
+class ConsultasRAG(BaseModel):
+    """Búsquedas que se lanzarán contra el corpus antes de generar el documento técnico."""
+
+    consultas: list[str] = Field(min_length=1, max_length=MAX_CONSULTAS_RAG)

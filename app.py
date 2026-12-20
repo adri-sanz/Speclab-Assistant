@@ -5,8 +5,10 @@ import streamlit as st
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from cadenas import generar_prd, responder_conversacion
-from exportadores import prd_a_markdown
+from cadenas import (FuenteNoRecuperada, generar_documento_tecnico, generar_prd, planificar_consultas,
+                     responder_conversacion)
+from exportadores import documento_tecnico_a_markdown, prd_a_markdown
+from rag import BaseDocumentalNoDisponible, formatear_contexto, recuperar_contexto
 
 NOMBRES_FASE = {"producto": "Definición del producto", "tecnica": "Decisiones técnicas"}
 
@@ -29,6 +31,8 @@ def iniciar_estado() -> None:
         "documento_tecnico_pendiente": False,
         "prd_pendiente": False,
         "version_prd": 0,
+        "version_documento_tecnico": 0,
+        "consultas_rag": [],
         "mensaje_fallido": None,
         "error": None,
         "mensaje_exito": None}
@@ -54,6 +58,11 @@ def explicar_error(error: Exception) -> str:
     """Traduce los fallos habituales del proveedor a un mensaje comprensible."""
     detalle = f"{type(error).__name__}: {error}"
     logging.warning("Fallo al consultar Gemini: %s", detalle)
+    if isinstance(error, BaseDocumentalNoDisponible):
+        return str(error)
+    if isinstance(error, FuenteNoRecuperada):
+        return (f"El documento técnico no se ha guardado: {error}. "
+                "Se conserva la última versión válida; vuelve a intentarlo.")
     if "OutputParserException" in detalle or "ValidationError" in detalle:
         return ("La respuesta del modelo no cumple la estructura del documento. "
                 "Se conserva la última versión válida; vuelve a intentarlo.")
@@ -86,6 +95,8 @@ def enviar_mensaje(mensaje: str, llm: ChatGoogleGenerativeAI) -> None:
         {"rol": "assistant", "contenido": respuesta, "fase": estado.fase}]
     if estado.fase == "tecnica":
         estado.preferencias_tecnicas.append(mensaje)
+        if estado.documento_tecnico is not None:
+            estado.documento_tecnico_pendiente = True
 
 
 def generar_prd_accion(llm: ChatGoogleGenerativeAI) -> None:
@@ -117,6 +128,50 @@ def generar_prd_accion(llm: ChatGoogleGenerativeAI) -> None:
     estado.mensaje_exito = f"PRD generado (versión {estado.version_prd})."
 
 
+def resumir_fase_tecnica() -> str:
+    """Conversación de la fase técnica: las respuestas solo se entienden con su pregunta."""
+    return "\n".join(f"{'Usuario' if m['rol'] == 'user' else 'Asistente'}: {m['contenido']}"
+                     for m in st.session_state.mensajes if m["fase"] == "tecnica")
+
+
+def generar_documento_tecnico_accion(llm: ChatGoogleGenerativeAI, api_key: str, k: int) -> None:
+    """Consulta el RAG y genera el documento técnico; si algo falla, conserva la versión anterior."""
+    estado = st.session_state
+    estado.error = None
+    estado.mensaje_fallido = None
+    preferencias = resumir_fase_tecnica()
+    try:
+        consultas = planificar_consultas(estado.prd_markdown, preferencias, llm)
+        documentos = recuperar_contexto(consultas, api_key, k, config.MAX_DOCUMENTOS_CONTEXTO)
+        recuperadas = {documento.metadata["fuente"] for documento in documentos}
+        documento_tecnico = generar_documento_tecnico(
+            estado.prd_markdown, preferencias, formatear_contexto(documentos), llm, recuperadas)
+        markdown = documento_tecnico_a_markdown(documento_tecnico)
+    except Exception as error:
+        estado.error = explicar_error(error)
+        return
+    citadas = {fuente.fuente for fuente in documento_tecnico.fuentes}
+    estado.documento_tecnico = documento_tecnico
+    estado.documento_tecnico_markdown = markdown
+    estado.documento_tecnico_pendiente = False
+    estado.version_documento_tecnico += 1
+    estado.consultas_rag = consultas
+    estado.fuentes_recuperadas = [{
+        "fuente": documento.metadata["fuente"],
+        "distancia": documento.metadata["distancia"],
+        "consulta": documento.metadata["consulta"],
+        "citada": documento.metadata["fuente"] in citadas,
+        "extracto": documento.page_content[:600]} for documento in documentos]
+    estado.mensajes.append({
+        "rol": "assistant",
+        "contenido": (f"He generado `docu_tech.md` (versión {estado.version_documento_tecnico}) con "
+                      f"{len(documentos)} fichas del corpus, recuperadas mediante {len(consultas)} "
+                      "búsquedas. Las tienes en «Fuentes recuperadas». Si cambias alguna decisión, "
+                      "dímelo y vuelve a pulsar «Generar documento técnico»."),
+        "fase": "tecnica"})
+    estado.mensaje_exito = f"Documento técnico generado (versión {estado.version_documento_tecnico})."
+
+
 st.set_page_config(page_title="101_SpecLab", page_icon="🧭", layout="wide")
 iniciar_estado()
 
@@ -133,8 +188,10 @@ with st.sidebar:
     hay_conversacion = len(st.session_state.mensajes) > 1
     pulsar_prd = st.button("Generar PRD", width="stretch", disabled=not (api_key.strip() and hay_conversacion),
                            help="Usa toda la conversación. Vuelve a pulsarlo para incorporar correcciones.")
-    # TODO: activar cada botón cuando esté implementada su generación.
-    st.button("Generar documento técnico", width="stretch", disabled=True)
+    pulsar_tecnico = st.button("Generar documento técnico", width="stretch",
+                               disabled=not (api_key.strip() and st.session_state.prd_markdown),
+                               help="Necesita el PRD. Consulta el corpus según tus preferencias técnicas.")
+    # TODO: activar cuando esté implementada la exportación.
     st.button("Generar CSV de historias", width="stretch", disabled=True)
     st.button("Vaciar sesión", width="stretch", on_click=vaciar_sesion)
 
@@ -151,6 +208,11 @@ if api_key.strip():
 if pulsar_prd and llm is not None:
     with st.spinner("Generando el PRD..."):
         generar_prd_accion(llm)
+    st.rerun()
+
+if pulsar_tecnico and llm is not None:
+    with st.spinner("Consultando el corpus y generando el documento técnico..."):
+        generar_documento_tecnico_accion(llm, api_key.strip(), int(k))
     st.rerun()
 
 if st.session_state.mensaje_exito:
@@ -195,15 +257,34 @@ with columna_chat:
         else:
             st.caption("Cuando la idea esté clara, pulsa «Generar PRD» en la barra lateral.")
     with pestana_tecnico:
-        st.caption("Pendiente de implementar.")
+        if st.session_state.documento_tecnico_markdown:
+            st.caption(f"Versión {st.session_state.version_documento_tecnico}")
+            if st.session_state.documento_tecnico_pendiente:
+                st.warning("Ha habido cambios después de generarlo (nuevo PRD o nuevas decisiones). "
+                           "Pulsa «Generar documento técnico» para actualizarlo.")
+            st.markdown(st.session_state.documento_tecnico_markdown)
+        else:
+            st.caption("Tras el PRD, comenta tus preferencias técnicas y pulsa «Generar documento técnico».")
 
 with columna_archivos:
     st.subheader("Archivos generados")
     if st.session_state.prd_markdown:
         st.download_button("PRD.md", data=st.session_state.prd_markdown, file_name="PRD.md",
                            mime="text/markdown", icon=":material/download:", width="stretch")
-    else:
+    if st.session_state.documento_tecnico_markdown:
+        st.download_button("docu_tech.md", data=st.session_state.documento_tecnico_markdown,
+                           file_name="docu_tech.md", mime="text/markdown",
+                           icon=":material/download:", width="stretch")
+    if not (st.session_state.prd_markdown or st.session_state.documento_tecnico_markdown):
         st.caption("Todavía no hay documentos.")
     st.divider()
     st.subheader("Fuentes recuperadas")
-    st.caption("Aparecerán al generar el documento técnico.")
+    if st.session_state.fuentes_recuperadas:
+        st.caption("Búsquedas: " + "; ".join(f"«{c}»" for c in st.session_state.consultas_rag))
+        for numero, fuente in enumerate(st.session_state.fuentes_recuperadas, 1):
+            with st.expander(f"Documento {numero} · {fuente['fuente']}"):
+                st.caption(f"Distancia {fuente['distancia']} · búsqueda «{fuente['consulta']}» · "
+                           + ("citada en el documento" if fuente["citada"] else "no citada"))
+                st.text(fuente["extracto"] + "…")
+    else:
+        st.caption("Aparecerán al generar el documento técnico.")
