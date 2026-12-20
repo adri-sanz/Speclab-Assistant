@@ -3,7 +3,7 @@ from time import perf_counter
 from langchain_core.messages import BaseMessage
 from langchain_google_genai import ChatGoogleGenerativeAI
 
-from config import RAZONAMIENTO_CHAT
+from config import CORPUS_PATH, RAZONAMIENTO_CHAT
 from esquemas import PRD, ConsultasRAG, DocumentoTecnico
 from prompts import (CONSULTAS_RAG_PROMPT, CONVERSACION_PRODUCTO_PROMPT, CONVERSACION_TECNICA_PROMPT,
                      DOCUMENTO_TECNICO_PROMPT, PRD_PROMPT)
@@ -41,12 +41,19 @@ def generar_prd(historial: list[BaseMessage], llm: ChatGoogleGenerativeAI) -> PR
     return prd
 
 
+def temas_del_corpus() -> str:
+    """Lista legible de las fichas del corpus, sacada de sus nombres de archivo."""
+    return "\n".join(f"- {archivo.parent.name[3:].replace('_', ' ')}: {archivo.stem.replace('_', ' ')}"
+                     for archivo in sorted(CORPUS_PATH.rglob("*.md")))
+
+
 def planificar_consultas(prd_markdown: str, preferencias: str, llm: ChatGoogleGenerativeAI) -> list[str]:
     """Decide qué buscar en el corpus: una consulta por tecnología o tema relevante."""
     # Copia del modelo con poco razonamiento: with_structured_output descarta lo añadido con bind.
     llm_rapido = llm.model_copy(update={"reasoning_effort": RAZONAMIENTO_CHAT})
     cadena = CONSULTAS_RAG_PROMPT | llm_rapido.with_structured_output(ConsultasRAG)
-    resultado = cadena.invoke({"prd": prd_markdown, "preferencias": preferencias})
+    resultado = cadena.invoke({"prd": prd_markdown, "preferencias": preferencias,
+                               "temas": temas_del_corpus()})
     consultas = list(dict.fromkeys(c.strip() for c in resultado.consultas if c.strip()))
     if not consultas:
         raise ValueError("No se han obtenido consultas para el corpus.")

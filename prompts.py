@@ -42,13 +42,15 @@ PRD_PROMPT = ChatPromptTemplate.from_messages([
 ])
 
 CONSULTAS_RAG_PROMPT = ChatPromptTemplate.from_messages([
-    ("system", "Preparas las búsquedas en un corpus de fichas técnicas sobre lenguajes, frameworks "
-     "de backend y frontend, bases de datos, APIs, arquitectura, seguridad, calidad, despliegue "
-     "e integración de tecnologías. A partir del PRD y de las preferencias técnicas, devuelve "
-     "entre dos y seis consultas breves en español. Dedica una consulta a cada tecnología "
-     "elegida o claramente necesaria; añade otra sobre cómo integrarlas y, si procede, otra "
-     "sobre la necesidad técnica principal del producto, como seguridad o tiempo real. No "
-     "incluyas tecnologías que la persona usuaria haya descartado."),
+    ("system", "Preparas las búsquedas en un corpus de fichas técnicas. Estas son las fichas "
+     "disponibles:\n{temas}\n\nA partir del PRD y de las preferencias técnicas, devuelve entre "
+     "dos y seis consultas en español. Cada consulta trata un solo tema y tiene como máximo "
+     "cinco palabras, por ejemplo «Node.js», «PostgreSQL» o «autenticación y autorización». "
+     "Dedica una consulta a cada tecnología elegida o claramente necesaria, empezando por las "
+     "más importantes. Si una tecnología no tiene ficha propia, busca el tema más cercano de "
+     "la lista, por ejemplo «SQL» para otro motor relacional. Si quedan consultas, añade la "
+     "integración entre tecnologías y la necesidad técnica principal del producto, como "
+     "seguridad o tiempo real. No incluyas tecnologías que la persona usuaria haya descartado."),
     ("human", "PRD:\n{prd}\n\nPreferencias y restricciones técnicas:\n{preferencias}"),
 ])
 

@@ -1,273 +1,253 @@
 # SpecLab — Asistente para definir productos de software
 
-SpecLab es un asistente conversacional que ayuda a transformar una idea inicial en documentación para desarrollar un producto de software. A través de una conversación, aclara qué se quiere construir y propone cómo abordarlo técnicamente.
+SpecLab es un asistente conversacional que transforma una idea inicial, posiblemente vaga, en dos documentos:
 
-Este repositorio es la **plantilla de la práctica**. Incluye un corpus técnico y archivos Python que orientan la implementación. No contiene una aplicación terminada.
+- **PRD** (documento de requisitos del producto): introducción, objetivos, casos de uso e historias de usuario con criterios de aceptación.
+- **Documento técnico**: tecnologías propuestas, su función y justificación, organización de componentes, reglas de desarrollo, fuentes consultadas y decisiones pendientes.
 
-## Qué se debe construir
+Ambos documentos se muestran en la aplicación y se descargan en Markdown. Como ampliación, las historias de usuario se exportan a un CSV preparado para importarlo en Jira.
 
-La aplicación mantendrá una única conversación y generará dos documentos:
+**Aplicación desplegada:** _(añadir enlace de Streamlit Community Cloud)_
 
-- **PRD:** documento de requisitos del producto. Describe su finalidad, objetivos, casos de uso e historias de usuario con criterios de aceptación.
-- **Documento técnico:** propuesta de tecnologías, justificación, organización de componentes, reglas de desarrollo, fuentes y decisiones pendientes.
-
-Ambos documentos deben mostrarse en la interfaz y descargarse en Markdown. Como ampliación opcional, se podrán exportar las historias del PRD a un CSV preparado para su importación en Jira. No es necesario conectarse a la API de Jira.
-
-La práctica termina en la definición del producto y su propuesta técnica. La implementación automática del código del producto no forma parte del alcance.
-
-## El corpus técnico
-
-El corpus es una colección de **46 documentos Markdown**, organizados en diez áreas:
-
-1. Lenguajes y fundamentos web.
-2. Backend.
-3. Frontend.
-4. Persistencia y modelado de datos.
-5. Búsqueda y recuperación de información.
-6. APIs y comunicación.
-7. Arquitectura.
-8. Seguridad.
-9. Calidad y operación.
-10. Selección e integración de tecnologías.
-
-Las fichas explican capacidades, limitaciones, criterios de elección, convenciones, buenas prácticas e integración. Incluyen fuentes y fechas de revisión. Son genéricas: no describen exclusivamente un tipo de aplicación y no obligan a utilizar todas las tecnologías recogidas.
-
-**Cada Markdown se indexará como un documento completo, sin fragmentación ni solapamiento.** El indexador generará sus embeddings y almacenará el texto y su procedencia en ChromaDB. La carga con Unstructured interpreta el Markdown; el texto indexado no tiene por qué conservar su sintaxis literal.
-
-El asistente utilizará recuperación aumentada por generación, o **RAG**, para aportar documentación relevante al modelo cuando genere el documento técnico. La recuperación debe ser selectiva: aclarar objetivos o exportar archivos no requiere buscar en el corpus. Las guías de comportamiento y los prompts se proporcionan directamente a las cadenas.
-
-La documentación recuperada fundamenta propuestas, pero no garantiza su corrección ni cubre cualquier tecnología. Cuando falte información, el asistente debe indicarlo y dejar explícitas las decisiones pendientes.
-
-## Objetivos de la práctica
-
-El objetivo es construir un asistente comprensible que combine conversación, generación estructurada y recuperación documental. Al completar la práctica, el alumnado deberá ser capaz de:
-
-- Diseñar cadenas de LangChain con responsabilidades diferenciadas.
-- Mantener el historial, la fase y los resultados durante una sesión de Streamlit.
-- Redactar prompts de aclaración y generación que aprovechen el contexto disponible.
-- Utilizar Pydantic para estructurar los documentos y gestionar errores de validación.
-- Cargar Markdown, generar embeddings e indexar y consultar ChromaDB.
-- Incorporar el contexto recuperado a la generación e identificar las fuentes utilizadas.
-- Exportar resultados validados sin nuevas llamadas al modelo.
-- Gestionar correcciones, fallos y documentos pendientes de actualización.
-
-Se evalúa la construcción del asistente, su flujo y su tratamiento de resultados. La validación de tipos con Pydantic no sustituye la revisión de la coherencia de las historias, sus relaciones o las recomendaciones técnicas.
-
-## Estructura de la plantilla
-
-Los módulos separan interfaz, conocimiento y generación para facilitar el desarrollo por etapas:
-
-| Archivo o carpeta | Responsabilidad |
-|---|---|
-| `app.py` | Interfaz Streamlit, estado de sesión y coordinación de acciones. |
-| `config.py` | Rutas y parámetros compartidos. |
-| `esquemas.py` | Estructuras de `PRD` y `DocumentoTecnico`, con clases auxiliares internas. |
-| `prompts.py` | Instrucciones y entradas de las cadenas. |
-| `cadenas.py` | Conversación y generación estructurada de documentos. |
-| `indexador.py` | Preparación de la base documental, separada de la interfaz. |
-| `rag.py` | Recuperación de contexto y fuentes desde ChromaDB. |
-| `exportadores.py` | Conversión de documentos a Markdown y de historias a CSV. |
-| `corpus/` | Documentación técnica de referencia. |
-
-La configuración y los esquemas proporcionan una base. Otros módulos incluyen definiciones de funciones, instrucciones, etc. como referencia para construir una aplicación funcional.
-
-## Flujo esperado
-
-La ejecución debe ser explícita y controlada por Python, con un único asistente y un único hilo. Se utilizarán cadenas de LangChain; no se requieren agentes, sistemas multiagente ni LangGraph.
-
-1. **Preparación:** ejecutar el indexador para crear la colección de ChromaDB. Repetir este paso cuando cambie el corpus.
-2. **Definición:** recoger la idea y formular preguntas para aclarar funcionalidades.
-3. **PRD:** generar una salida estructurada y convertirla a Markdown.
-4. **Preferencias técnicas:** recoger restricciones y decisiones del usuario dentro del mismo hilo.
-5. **Documento técnico:** recuperar documentación pertinente y generar la propuesta a partir del PRD, las preferencias y las fuentes.
-6. **Exportación:** mostrar y descargar los documentos actuales. Generar el CSV opcional a partir del PRD validado.
-
-El estado de sesión debe inicializarse antes de utilizarlo y conservarse entre interacciones. 
-
-Las credenciales no deben incluirse en el repositorio.
-
-Si una corrección afecta a un documento existente, debe actualizarse o marcarse como pendiente. Un fallo de generación debe conservar la última versión válida. Las descargas utilizarán los resultados guardados, sin volver a generar su contenido.
-
-
-## Comprobaciones al finalizar
-
-Antes de entregar, verificad un recorrido completo: iniciar una sesión, aclarar una idea, generar ambos documentos, introducir una corrección y descargar las versiones correspondientes. Mostrad también que las fuentes proceden del corpus y que la recuperación no se ejecuta en cada turno.
-
-Probad los errores relevantes: ausencia de base documental, clave no disponible y salida estructurada inválida. La interfaz debe explicar qué ha ocurrido y conservar el trabajo válido. Documentad las dependencias, la configuración y los pasos necesarios para que otra persona pueda ejecutar vuestra solución.
+Tecnologías: Python, Streamlit, LangChain, Pydantic, ChromaDB y Google Gemini. No se usan agentes ni LangGraph: el código de Python decide en cada momento qué cadena se ejecuta.
 
 ---
 
-## Conversación de ejemplo:
+## Índice
 
-> **🤖 SpecLab**
->
-> Soy SpecLab. Cuéntame qué aplicación quieres crear.
+1. [Funcionamiento](#funcionamiento)
+2. [Instalación y ejecución local](#instalación-y-ejecución-local)
+3. [Despliegue en Streamlit Community Cloud](#despliegue-en-streamlit-community-cloud)
+4. [Exportación a Jira](#exportación-a-jira)
+5. [Estructura del repositorio](#estructura-del-repositorio)
+6. [Configuración](#configuración)
+7. [Errores contemplados](#errores-contemplados)
+8. [Ejemplo de resultados](#ejemplo-de-resultados)
 
-> **👤 Usuario**
->
-> Quiero hacer una aplicación web llamada "compartiendoapuntes" que permita a grupos de estudiantes compartir sus apuntes y materiales de clases en una plataforma única. Cada grupo será creado por un usuario que tendrá permisos de administración de ese grupo y que podrá invitar a otros usuarios previamente registrados en "compartiendoapuntes.com" por medio de un enlace de invitación.
+---
 
-> **🤖 SpecLab**
->
-> ¿Qué modalidad y formato para compartir materiales y apuntes debe contemplar el alcance del MVP?
+## Funcionamiento
 
-> **👤 Usuario**
->
-> Subida y almacenamiento directo de archivos (PDF, imágenes, documentos de texto) organizados por carpetas o asignaturas dentro de cada grupo.
+### Flujo
 
-> **🤖 SpecLab**
->
-> ¿Qué nivel de permisos y moderación tendrán los miembros invitados para gestionar y subir materiales dentro de un grupo?
+```mermaid
+flowchart TD
+    A[Usuario describe su idea] --> B[Chat · fase de producto<br/>una pregunta cada vez]
+    B -->|botón Generar PRD| C[Cadena PRD<br/>salida estructurada + Pydantic]
+    C --> D[PRD.md]
+    C --> E[Chat · fase técnica<br/>preferencias y restricciones]
+    E -->|botón Generar documento técnico| F[Cadena de consultas<br/>decide qué buscar]
+    F --> G[(ChromaDB<br/>46 fichas del corpus)]
+    G -->|fichas con su fuente| H[Cadena documento técnico<br/>salida estructurada + Pydantic]
+    H --> I[docu_tech.md + fuentes recuperadas]
+    D -->|botón Generar CSV| J[historias_usuario.csv]
+```
 
-> **👤 Usuario**
->
-> A) Colaborativo estándar: Cualquier miembro puede subir archivos y crear carpetas; solo el autor del archivo o el administrador del grupo pueden editarlos o eliminarlos.
+1. **Definición del producto.** La persona usuaria describe la aplicación que quiere crear. El asistente formula una sola pregunta cada vez para aclarar usuarios, objetivos, funcionalidades y restricciones, sin repetir lo ya respondido.
+2. **PRD.** Al pulsar «Generar PRD», toda la conversación se envía a una cadena que devuelve un objeto `PRD` validado. Se convierte a Markdown sin volver a llamar al modelo.
+3. **Decisiones técnicas.** Tras el PRD, el chat pasa a la fase técnica y recoge preferencias y restricciones: lenguajes, frameworks, base de datos, despliegue, etc.
+4. **Documento técnico.** Al pulsar «Generar documento técnico»:
+   1. una cadena propone de 1 a 6 búsquedas cortas, una por tecnología o tema, a partir del PRD, de la conversación técnica y de la lista de fichas del corpus;
+   2. cada búsqueda recupera K fichas de ChromaDB; se eliminan las repetidas y se pasan al modelo como máximo 12, cada una etiquetada con su fuente;
+   3. la cadena del documento técnico genera un objeto `DocumentoTecnico` validado. Si cita una fuente que no se ha recuperado, el resultado se rechaza.
+5. **Exportación.** Los documentos se descargan en Markdown y las historias, en CSV para Jira.
 
-> **🤖 SpecLab**
->
-> ¿Qué nivel de interacción y colaboración se incluirá en torno a los materiales compartidos para el MVP?
+### Cadenas de LangChain (`cadenas.py`)
 
-> **👤 Usuario**
->
-> Cada grupo tendrá un chat donde podrán conversar y resolver sus dudas. El chat es privado y solo pueden comentar los integrantes del grupo
+| Cadena | Prompt | Salida | ¿Consulta el RAG? |
+|---|---|---|---|
+| `responder_conversacion` | `CONVERSACION_PRODUCTO_PROMPT` o `CONVERSACION_TECNICA_PROMPT`, según la fase | Texto | No |
+| `generar_prd` | `PRD_PROMPT` | `PRD` (Pydantic) | No |
+| `planificar_consultas` | `CONSULTAS_RAG_PROMPT` | `ConsultasRAG` (Pydantic) | Prepara las búsquedas |
+| `generar_documento_tecnico` | `DOCUMENTO_TECNICO_PROMPT` | `DocumentoTecnico` (Pydantic) | Recibe el contexto recuperado |
 
-> **🤖 SpecLab**
->
-> ¿Cómo funcionará el acceso a un grupo cuando un usuario utiliza el enlace de invitación?
+El chat y la cadena de consultas usan un nivel de razonamiento bajo de Gemini para responder antes; las cadenas de los documentos usan el nivel por defecto.
 
-> **👤 Usuario**
->
-> A: Acceso directo: Cualquier usuario registrado que haga clic en el enlace se une de inmediato al grupo sin requerir aprobación adicional.
+### Historial y estado
 
-> **🤖 SpecLab**
->
-> ¿Cuál será la política de visibilidad y descubrimiento de los grupos dentro de la plataforma para el MVP?
+- La conversación se guarda en `st.session_state` como una lista de mensajes con rol, contenido y fase. En cada llamada se convierte en mensajes de LangChain (`HumanMessage` y `AIMessage`) y se pasa al prompt mediante `MessagesPlaceholder`. Hay un único hilo por sesión.
+- Un turno solo se guarda si el modelo responde. Si falla, el mensaje queda pendiente con un botón «Reintentar».
+- El estado también conserva la fase, los documentos (objeto validado y Markdown), su número de versión, las fuentes recuperadas y las marcas de documento pendiente.
 
-> **👤 Usuario**
->
-> Configurable por el creador: el administrador decide al crear el grupo si este es público (visible en un buscador/directorio) o privado (oculto y solo accesible por enlace).
+### Cuándo se consulta el RAG
 
-> **🤖 SpecLab**
->
-> ¿Qué restricciones de tamaño o cuota de almacenamiento se aplicarán a la subida de archivos dentro de los grupos para el MVP?
+**Solo al generar o regenerar el documento técnico.** La conversación, el PRD y el CSV no consultan el corpus. Las búsquedas y las fichas recuperadas se muestran en el panel «Fuentes recuperadas», con la distancia de cada ficha, la búsqueda que la encontró y si el documento la cita.
 
-> **👤 Usuario**
->
-> Cuota fija de almacenamiento por grupo (ej. 1 GB máximo acumulado por grupo) con bloqueo de subidas al alcanzar el límite.
+### Correcciones y versiones
 
-> **🤖 SpecLab**
->
-> ¿Qué métodos de registro e inicio de sesión estarán disponibles para los usuarios en el MVP?
+- Para corregir el PRD, basta con indicarlo en el chat y volver a pulsar «Generar PRD». La versión aumenta y prevalece la última indicación.
+- Si el PRD cambia o se añade una decisión técnica después de generar el documento técnico, este se marca como **pendiente de actualizar** y se muestra un aviso.
+- Si se regenera el PRD, el CSV se rehace automáticamente.
+- Las descargas usan siempre la última versión válida guardada, sin volver a generarla.
 
-> **👤 Usuario**
->
-> Registro tradicional con correo y contraseña junto con inicio de sesión rápido con Google (Google Sign-In).
+### Validación
 
-> **🤖 SpecLab**
->
-> ¿Qué sistema de notificaciones o alertas se implementará en el MVP para avisar sobre nuevos mensajes en el chat o archivos subidos?
+- Las cadenas de documentos usan la salida estructurada de LangChain: Gemini recibe el esquema JSON del modelo Pydantic y la respuesta se valida al leerla.
+- Además de los tipos, se comprueba que:
+  - cada historia apunta a un caso de uso existente;
+  - no hay identificadores repetidos y cada historia tiene criterios de aceptación;
+  - cada tecnología tiene un estado `confirmada`, `propuesta` o `pendiente`, y no hay tecnologías repetidas;
+  - el documento técnico solo cita fuentes recuperadas.
+- Si una salida no es válida, se informa del problema y **se conserva la última versión válida**.
 
-> **👤 Usuario**
->
-> Notificaciones in-app: un indicador visual (campana o badge) que muestra novedades no leídas dentro de la plataforma.
+### Corpus e indexación
 
-> **🤖 SpecLab**
->
-> Resumen de la etapa PRD para 'compartiendoapuntes':
->
-> Confirmado:
->
-> Usuarios y Roles: Estudiantes registrados en la plataforma. Rol de Administrador de grupo (creador) y rol de Miembro invitado.
-> Autenticación: Registro e inicio de sesión tradicional (correo y contraseña) e integración con Google Sign-In.
-> Creación y Visibilidad de Grupos: Creados por cualquier usuario. Visibilidad configurable al crear: público (aparece en directorio/buscador) o privado (oculto, accesible solo por enlace de invitación directo sin aprobación requerida).
-> Gestión de Materiales: Subida y almacenamiento de archivos (PDF, imágenes, documentos de texto) organizados por carpetas o asignaturas. Esquema colaborativo: cualquier miembro puede subir y crear carpetas; solo el autor o el administrador del grupo pueden editar o eliminar el archivo.
-> Almacenamiento y Límites: Cuota fija por grupo (1 GB acumulado máximo), con bloqueo de subidas al agotarse el espacio.
-> Comunicación: Chat grupal privado integrado exclusivamente para los integrantes de cada grupo.
-> Notificaciones: Sistema in-app con indicadores visuales (badge/campana) para nuevos archivos y mensajes no leídos.
-> Pendiente / Supuestos a definir en la etapa técnica:
->
-> Política de retención de archivos y protocolo ante eliminación de un grupo o baja del administrador (transferencia de propiedad).
-> Tipos de archivo y extensiones MIME permitidas de forma estricta (validación de seguridad).
-> Mecanismo de persistencia y transporte para el chat grupal (WebSockets / Server-Sent Events / Polling).
+- `corpus/` contiene 46 fichas Markdown en diez áreas temáticas.
+- `indexador.py` carga cada ficha con Unstructured **como un documento completo, sin fragmentarla**, tal como indica la plantilla de la práctica. Ninguna supera el límite de tokens del modelo de embeddings.
+- Calcula los embeddings con `gemini-embedding-001` y los guarda en ChromaDB (`chroma_db/`, colección `speclab`, distancia coseno).
+- Cada registro conserva su procedencia en los metadatos: `fuente` (por ejemplo, `02_backend/flask.md`), `area` y `titulo`.
+- Los embeddings se calculan antes de borrar la colección anterior: si la API falla, el índice existente no se modifica.
 
-> **🤖 SpecLab**
->
-> He generado `PRD.md`.
->
-> La etapa de PRD ha quedado completada con todos los aspectos clave del MVP definidos y validados:
->
-> Confirmado:
->
-> Autenticación: Registro e inicio de sesión tradicional (correo/contraseña) y Google Sign-In.
-> Gestión de grupos: Creación de grupos con visibilidad configurable (públicos en directorio/buscador o privados ocultos), asignando al creador el rol de administrador.
-> Invitaciones: Acceso directo mediante enlace único de invitación para usuarios registrados.
-> Almacenamiento y archivos: Subida y organización en carpetas de PDFs, imágenes y documentos de texto con una cuota límite estricta de 1 GB por grupo.
-> Permisos y moderación: Esquema colaborativo donde cualquier miembro puede subir archivos y crear carpetas; solo el autor o el administrador del grupo pueden editar o eliminar archivos.
-> Comunicación: Canal de chat exclusivo y privado para los miembros de cada grupo con historial persistente.
-> Notificaciones: Sistema in-app con badges o indicadores visuales para alertar sobre nuevos mensajes y archivos cargados.
-> Pendiente:
->
-> Pasar a la etapa del Documento Técnico para definir arquitectura, stack tecnológico, modelo de datos y contratos de API.
+---
 
-> **👤 Usuario**
->
-> vamos ahora a definir el documento técnico
+## Instalación y ejecución local
 
-> **🤖 SpecLab**
->
-> ¿Qué stack tecnológico principal y arquitectura base prefieres para el desarrollo de la plataforma?
+### Requisitos
 
-> **👤 Usuario**
->
-> Framework FullStack con React, Node.js y bases de datos PostgreSQL y almacenamiento de archivos MinIO
+- Python 3.12 (probado con 3.12.4).
+- Una API key de Google Gemini, que se obtiene gratis en [Google AI Studio](https://aistudio.google.com/apikey).
 
-> **🤖 SpecLab**
->
-> ¿Qué mecanismo prefieres implementar para la comunicación en tiempo real del chat grupal y las notificaciones in-app?
+### Instalación
 
-> **👤 Usuario**
->
-> WebSockets con Socket.io en Node.js para mensajería bidireccional y entrega inmediata de eventos y notificaciones
+```powershell
+git clone <url-del-repositorio>
+cd Speclab-Assistant
+python -m venv .venv
+.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-> **🤖 SpecLab**
->
-> ¿Qué estrategia técnica prefieres para la subida de archivos y el control del límite de cuota (1 GB) hacia MinIO?
+### Indexación del corpus
 
-> **👤 Usuario**
->
-> Generación de URLs prefirmadas (Presigned URLs) en el backend tras validar la cuota en PostgreSQL, permitiendo la carga directa del cliente a MinIO y reduciendo la carga en Node.js
+El repositorio ya incluye el índice en `chroma_db/`, así que este paso solo es necesario si cambia el corpus:
 
-> **🤖 SpecLab**
->
-> ¿Qué estrategia y mecanismos prefieres para implementar la autenticación (email/contraseña y Google Sign-In) y la persistencia de sesión?
+```powershell
+python indexador.py
+```
 
-> **👤 Usuario**
->
-> Tokens JWT (Access Token de corta duración y Refresh Token almacenado en cookie HttpOnly segura) junto con Passport.js o flujo OAuth 2.0 nativo de Google
+El indexador usa la variable de entorno `GOOGLE_API_KEY` o, si no existe, pide la clave sin mostrarla. Al terminar, lista los 46 documentos guardados. En el nivel gratuito de Gemini puede pausar un minuto si se alcanza el límite por minuto.
 
-> **🤖 SpecLab**
->
-> ¿Qué estrategia de infraestructura, empaquetado y despliegue prefieres para alojar los servicios del sistema (Node.js, React, PostgreSQL y MinIO)?
+Para comprobar la recuperación sin abrir la aplicación:
 
-> **👤 Usuario**
->
-> Contenedores Docker orquestados con Docker Compose en un servidor VPS o cloud (DigitalOcean, AWS, Hetzner), facilitando paridad entre entornos de desarrollo y producción.
+```powershell
+python probar_rag.py
+python probar_rag.py "Vue con FastAPI y MongoDB"
+```
 
-> **🤖 SpecLab**
->
-> Decisiones confirmadas:
->
-> Stack principal: Frontend en React, Backend en Node.js, Base de datos relacional PostgreSQL y almacenamiento de objetos S3-compatible mediante MinIO.
-> Comunicación en tiempo real: WebSockets mediante Socket.io en Node.js para la entrega instantánea de mensajes de chat grupal y notificaciones in-app.
-> Gestión de archivos y cuota: Generación de URLs prefirmadas (Presigned URLs) en el backend previa validación del cupo máximo de 1 GB por grupo en PostgreSQL, permitiendo carga directa del cliente a MinIO.
-> Autenticación y sesiones: Flujo híbrido con JWT (Access Token de corta duración y Refresh Token almacenado en cookie segura HttpOnly) integrando Google OAuth 2.0 y credenciales por email/contraseña.
-> Infraestructura y despliegue: Contenedorización con Docker y orquestación con Docker Compose en servidor VPS/Cloud para todos los servicios (React, Node.js, PostgreSQL, MinIO).
-> Decisiones pendientes / supuestos:
->
-> Selección específica del ORM o query builder (e.g., Prisma, Drizzle, TypeORM o pg/Kysely).
-> Estrategia de backups periódicos automatizados para el volumen de PostgreSQL y MinIO.
-> Uso de proxy inverso / balanceador (e.g., NGINX, Traefik o Caddy) para terminación TLS/SSL y gestión de certificados (Let's Encrypt).
+### Ejecución
 
-> **🤖 SpecLab**
->
-> He generado `docu_tech.md`.
+```powershell
+streamlit run app.py
+```
+
+La aplicación se abre en `http://localhost:8501`. La API key se introduce en la barra lateral: solo se usa durante la sesión y no se guarda.
+
+### Uso
+
+1. Introduce la API key en la barra lateral.
+2. Describe la aplicación que quieres crear y responde a las preguntas.
+3. Pulsa **Generar PRD**. Revísalo en «Documentos» y, si quieres corregir algo, dilo en el chat y regenéralo.
+4. Responde a las preguntas técnicas o indica tus preferencias.
+5. Pulsa **Generar documento técnico** y revisa las fuentes en el panel derecho.
+6. Pulsa **Generar CSV de historias** si quieres exportarlas a Jira.
+7. Descarga los archivos desde «Archivos generados».
+
+> En Windows, si un antivirus inspecciona las conexiones HTTPS y aparece `CERTIFICATE_VERIFY_FAILED`, la aplicación ya usa los certificados del sistema mediante `truststore`. Para `git` y `pip` puede ser necesario configurarlos de la misma forma, por ejemplo con `git config http.sslBackend schannel`.
+
+---
+
+## Despliegue en Streamlit Community Cloud
+
+1. Sube el repositorio a GitHub, incluida la carpeta `chroma_db/`. Ocupa unos 2,4 MB y evita indexar el corpus en el servidor.
+2. Entra en [share.streamlit.io](https://share.streamlit.io) con la cuenta de GitHub y pulsa **Create app**.
+3. Elige el repositorio, la rama `main` y el archivo principal `app.py`.
+4. En **Advanced settings**, selecciona Python 3.12.
+5. Pulsa **Deploy**.
+
+No hay que configurar secretos: cada persona introduce su propia API key en la barra lateral, de modo que ninguna credencial se guarda en el repositorio ni en el servidor.
+
+---
+
+## Exportación a Jira
+
+El botón «Generar CSV de historias» crea `historias_usuario.csv` a partir del PRD validado, sin llamar al modelo. Hay una fila por historia de usuario.
+
+| Columna del CSV | Campo de Jira | Contenido |
+|---|---|---|
+| `Summary` | Resumen (*Summary*) | Identificador y título: `HU-01. Registro e inicio de sesión` |
+| `Issue Type` | Tipo de incidencia (*Issue Type*) | `Story` |
+| `Description` | Descripción (*Description*) | Enunciado «Como…, quiero…, para…», caso de uso asociado (`Caso de uso: CU-01`) y criterios de aceptación |
+| `Labels` | Etiquetas (*Labels*) | `speclab` |
+
+- Las cabeceras coinciden con los nombres de los campos de Jira, así que el importador de CSV las asocia directamente.
+- Jira asigna a cada incidencia su propia clave (`PROY-1`, `PROY-2`…). Por eso el identificador `HU-xx` se mantiene en el resumen y el caso de uso en la descripción: así se conserva la relación entre historias y casos de uso.
+- El formato coincide con `Ejemplo_conversacion/historias_usuario.csv`: separador coma, campos de varias líneas entre comillas y codificación UTF-8.
+
+**Importación:** en un proyecto de software de Jira Cloud, desde la lista de incidencias, se abre el menú «…» → **Importar incidencias desde CSV**, se sube el archivo y se confirma el mapeo de la tabla anterior.
+
+---
+
+## Estructura del repositorio
+
+| Archivo o carpeta | Responsabilidad |
+|---|---|
+| `app.py` | Interfaz Streamlit, estado de la sesión y coordinación de las acciones. |
+| `config.py` | Rutas, modelos y parámetros compartidos. |
+| `esquemas.py` | Modelos Pydantic: `PRD`, `DocumentoTecnico` y `ConsultasRAG`, con sus validaciones. |
+| `prompts.py` | Plantillas de las cadenas. |
+| `cadenas.py` | Conversación y generación estructurada de documentos y búsquedas. |
+| `rag.py` | Apertura de ChromaDB, búsqueda y formato del contexto recuperado. |
+| `indexador.py` | Carga, embeddings e indexación del corpus, separados de la interfaz. |
+| `probar_rag.py` | Comprobación de la recuperación desde la terminal. |
+| `exportadores.py` | Conversión a Markdown y a CSV sin llamar al modelo. |
+| `corpus/` | 46 fichas técnicas de referencia. |
+| `chroma_db/` | Índice vectorial generado por `indexador.py`. |
+| `plantillas/` | Plantillas de especificación, plan y tareas, incluidas en la plantilla de la práctica. |
+| `Ejemplo_conversacion/` | Conversación y documentos de ejemplo incluidos en la plantilla. |
+| `ejemplos/` | Documentos generados con esta aplicación. |
+
+---
+
+## Configuración
+
+Parámetros de `config.py`:
+
+| Parámetro | Valor | Uso |
+|---|---|---|
+| `MODELOS` | `gemini-flash-latest`, `gemini-3.1-flash-lite`, `gemini-pro-latest` | Modelos seleccionables en la barra lateral. |
+| `EMBEDDING_MODEL` | `gemini-embedding-001` | Modelo de embeddings para indexar y buscar. |
+| `TEMPERATURE` | `0.2` | Temperatura inicial, modificable en la barra lateral. |
+| `SEARCH_K` | `3` | Fichas recuperadas por cada búsqueda, modificable en la barra lateral. |
+| `MAX_CONSULTAS_RAG` | `6` | Búsquedas máximas por documento técnico. |
+| `MAX_DOCUMENTOS_CONTEXTO` | `12` | Fichas distintas máximas que recibe el modelo. |
+| `RAZONAMIENTO_CHAT` | `low` | Nivel de razonamiento del chat y del planificador de búsquedas. |
+| `MODEL_TIMEOUT` / `MAX_INTENTOS` | `None` / `2` | Espera máxima por intento y número de intentos. |
+| `BATCH_SIZE` | `16` | Documentos por lote al calcular embeddings. |
+
+---
+
+## Errores contemplados
+
+| Situación | Comportamiento |
+|---|---|
+| Sin API key | El chat y los botones que usan el modelo quedan desactivados, con un aviso. |
+| API key no válida | Mensaje específico; no se pierde nada. |
+| Cuota agotada, servicio saturado o tiempo de espera | Mensaje específico; el mensaje del chat se puede reintentar. |
+| Salida que no cumple el esquema | Aviso y se conserva la última versión válida del documento. |
+| Fuente citada que no se ha recuperado | Se rechaza el documento técnico y se conserva la versión anterior. |
+| No existe la base documental | Indica que hay que ejecutar `python indexador.py`. |
+| Fallo durante la indexación | El índice anterior queda intacto. |
+
+El detalle técnico de cada error se registra en la terminal, junto con la duración y el uso de tokens de cada llamada.
+
+---
+
+## Ejemplo de resultados
+
+La carpeta `ejemplos/compartiendoapuntes/` contiene los documentos generados con la aplicación para una plataforma de apuntes compartidos:
+
+- `PRD.md`
+- `docu_tech.md`
+- `historias_usuario.csv`
+
+En ese ejemplo, el documento técnico distingue lo confirmado de lo propuesto y lo pendiente, y señala que el corpus no tiene fichas de SQL Server, Stripe ni PayPal en lugar de atribuirle esa información.

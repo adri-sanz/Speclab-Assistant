@@ -7,7 +7,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 from cadenas import (FuenteNoRecuperada, generar_documento_tecnico, generar_prd, planificar_consultas,
                      responder_conversacion)
-from exportadores import documento_tecnico_a_markdown, prd_a_markdown
+from exportadores import documento_tecnico_a_markdown, historias_a_csv, prd_a_markdown
 from rag import BaseDocumentalNoDisponible, formatear_contexto, recuperar_contexto
 
 NOMBRES_FASE = {"producto": "Definición del producto", "tecnica": "Decisiones técnicas"}
@@ -112,6 +112,9 @@ def generar_prd_accion(llm: ChatGoogleGenerativeAI) -> None:
         return
     estado.prd = prd
     estado.prd_markdown = prd_markdown
+    if estado.historias_csv is not None:
+        # El CSV sale del PRD: si ya se había exportado, se rehace para no descargar uno antiguo.
+        estado.historias_csv = historias_a_csv(prd)
     estado.prd_pendiente = False
     estado.version_prd += 1
     if estado.documento_tecnico is not None:
@@ -126,6 +129,18 @@ def generar_prd_accion(llm: ChatGoogleGenerativeAI) -> None:
                       "o despliegue?"),
         "fase": "tecnica"})
     estado.mensaje_exito = f"PRD generado (versión {estado.version_prd})."
+
+
+def generar_csv_accion() -> None:
+    """Exporta las historias del PRD actual a CSV; no llama al modelo."""
+    estado = st.session_state
+    estado.error = None
+    try:
+        estado.historias_csv = historias_a_csv(estado.prd)
+    except Exception as error:
+        estado.error = f"No se ha podido generar el CSV ({type(error).__name__})."
+        return
+    estado.mensaje_exito = f"CSV generado con {len(estado.prd.historias_usuario)} historias de usuario."
 
 
 def resumir_fase_tecnica() -> str:
@@ -191,8 +206,9 @@ with st.sidebar:
     pulsar_tecnico = st.button("Generar documento técnico", width="stretch",
                                disabled=not (api_key.strip() and st.session_state.prd_markdown),
                                help="Necesita el PRD. Consulta el corpus según tus preferencias técnicas.")
-    # TODO: activar cuando esté implementada la exportación.
-    st.button("Generar CSV de historias", width="stretch", disabled=True)
+    st.button("Generar CSV de historias", width="stretch", on_click=generar_csv_accion,
+              disabled=st.session_state.prd is None,
+              help="Exporta las historias del PRD actual para importarlas en Jira. No usa el modelo.")
     st.button("Vaciar sesión", width="stretch", on_click=vaciar_sesion)
 
 # Modelo creado una vez leída la configuración.
@@ -274,6 +290,10 @@ with columna_archivos:
     if st.session_state.documento_tecnico_markdown:
         st.download_button("docu_tech.md", data=st.session_state.documento_tecnico_markdown,
                            file_name="docu_tech.md", mime="text/markdown",
+                           icon=":material/download:", width="stretch")
+    if st.session_state.historias_csv:
+        st.download_button("historias_usuario.csv", data=st.session_state.historias_csv,
+                           file_name="historias_usuario.csv", mime="text/csv",
                            icon=":material/download:", width="stretch")
     if not (st.session_state.prd_markdown or st.session_state.documento_tecnico_markdown):
         st.caption("Todavía no hay documentos.")

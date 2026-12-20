@@ -1,4 +1,7 @@
 """Exportaciones deterministas desde datos validados: no requieren un LLM."""
+import csv
+import io
+
 from esquemas import PRD, DocumentoTecnico
 
 
@@ -47,5 +50,22 @@ def documento_tecnico_a_markdown(documento: DocumentoTecnico) -> str:
     return "\n".join(lineas) + "\n"
 
 
-def historias_a_csv(prd) -> str:
-    pass
+def historias_a_csv(prd: PRD) -> str:
+    """Historias de usuario del PRD en CSV para el importador de Jira: una fila por historia.
+
+    Columnas: Summary (identificador y título), Issue Type (Story), Description (enunciado,
+    caso de uso asociado y criterios de aceptación) y Labels (speclab).
+    """
+    salida = io.StringIO()
+    # Separador «,» y comillas solo si hacen falta. Filas con \n, como el ejemplo de la plantilla.
+    escritor = csv.writer(salida, lineterminator="\n")
+    escritor.writerow(["Summary", "Issue Type", "Description", "Labels"])
+    for historia in prd.historias_usuario:
+        descripcion = "\n".join([
+            historia.enunciado.strip(), "",
+            f"Caso de uso: {historia.caso_uso_asociado}", "",
+            "Criterios de aceptación:",
+            *[f"- {criterio.strip()}" for criterio in historia.criterios_aceptacion]])
+        escritor.writerow([f"{historia.identificador}. {historia.titulo.strip()}", "Story",
+                           descripcion, "speclab"])
+    return salida.getvalue()

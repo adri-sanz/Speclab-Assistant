@@ -1,0 +1,41 @@
+Summary,Issue Type,Description,Labels
+HU-01. Inicio de sesión flexible,Story,"Como usuario estudiante, quiero iniciar sesión con mi correo o mediante Google/GitHub, para acceder rápidamente a la plataforma sin crear credenciales adicionales.
+
+Caso de uso: CU-01
+
+Criterios de aceptación:
+- El sistema permite el registro e inicio de sesión con correo electrónico y contraseña.
+- Se ofrecen botones funcionales de autenticación federada con Google y GitHub.
+- Al autenticarse correctamente, el usuario accede a su panel principal de grupos.",speclab
+HU-02. Creación de grupo público o privado,Story,"Como usuario registrado, quiero crear grupos públicos o privados con enlace o ID/contraseña, para controlar quién puede acceder al material de estudio.
+
+Caso de uso: CU-02
+
+Criterios de aceptación:
+- El creador del grupo puede marcar el grupo como público o privado.
+- Si el grupo es privado, se genera un enlace de invitación y opcionalmente un par de ID y contraseña de acceso.
+- El creador del grupo obtiene permisos de administración sobre dicho grupo.",speclab
+HU-03. Búsqueda y unión a grupos públicos,Story,"Como estudiante registrado, quiero buscar grupos públicos desde un directorio, para unirme y compartir recursos de mi interés.
+
+Caso de uso: CU-02
+
+Criterios de aceptación:
+- Existe un buscador en la plataforma que indexa únicamente grupos marcados como públicos.
+- Un usuario registrado puede unirse a un grupo público directamente desde los resultados de búsqueda.",speclab
+HU-04. Subida de apuntes a carpetas,Story,"Como miembro de un grupo, quiero subir archivos dentro de carpetas organizadas por temas y asignaturas, para compartirlos con mis compañeros respetando los límites de mi cuenta.
+
+Caso de uso: CU-03
+
+Criterios de aceptación:
+- Los archivos se organizan dentro de asignaturas y carpetas temáticas.
+- El sistema rechaza la subida de archivos de formato de vídeo.
+- El sistema valida que ningún archivo individual supere los 100 MB.
+- Los usuarios con plan gratuito no pueden exceder 1 GB de almacenamiento total acumulado.",speclab
+HU-05. Control de modificación y borrado de archivos,Story,"Como autor de un archivo, quiero modificar o eliminar mis documentos subidos, para corregir errores o retirar material obsoleto sin que otros miembros lo alteren.
+
+Caso de uso: CU-04
+
+Criterios de aceptación:
+- Los miembros regulares del grupo no pueden editar ni eliminar archivos subidos por otros usuarios.
+- El autor original del archivo dispone de las opciones para modificar y borrar su archivo.
+- Los administradores globales de la aplicación cuentan con permisos para eliminar cualquier archivo en la plataforma.",speclab
