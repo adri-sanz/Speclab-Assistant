@@ -3,7 +3,7 @@
 Las clases internas describen sus elementos. Los campos son obligatorios;
 Pydantic comprueba los tipos, pero no la corrección del contenido generado.
 """
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 
 class PRD(BaseModel):
@@ -26,6 +26,23 @@ class PRD(BaseModel):
     objetivos: list[str]
     casos_uso: list[CasoUso]
     historias_usuario: list[HistoriaUsuario]
+
+    @model_validator(mode="after")
+    def comprobar_relaciones(self) -> "PRD":
+        """Rechaza un PRD vacío, con identificadores repetidos o con historias huérfanas."""
+        if not self.objetivos or not self.casos_uso or not self.historias_usuario:
+            raise ValueError("El PRD necesita objetivos, casos de uso e historias de usuario.")
+        ids_casos = [caso.identificador for caso in self.casos_uso]
+        ids_historias = [historia.identificador for historia in self.historias_usuario]
+        if len(set(ids_casos)) != len(ids_casos) or len(set(ids_historias)) != len(ids_historias):
+            raise ValueError("Hay identificadores repetidos en casos de uso o historias.")
+        for historia in self.historias_usuario:
+            if historia.caso_uso_asociado not in ids_casos:
+                raise ValueError(f"{historia.identificador} apunta a un caso de uso inexistente: "
+                                 f"{historia.caso_uso_asociado}.")
+            if not historia.criterios_aceptacion:
+                raise ValueError(f"{historia.identificador} no tiene criterios de aceptación.")
+        return self
 
 
 class DocumentoTecnico(BaseModel):

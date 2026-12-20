@@ -33,7 +33,10 @@ PRD_PROMPT = ChatPromptTemplate.from_messages([
      "introducción, objetivos, casos de uso e historias de usuario. No inventes requisitos: "
      "las incertidumbres deben ser prudentes. Genera identificadores consecutivos CU-01, "
      "CU-02 y HU-01, HU-02. Cada historia debe seguir la fórmula «Como ..., quiero ..., "
-     "para ...» y tener criterios de aceptación verificables."),
+     "para ...» y tener criterios de aceptación verificables. En caso_uso_asociado escribe solo "
+     "el identificador del caso de uso, por ejemplo CU-01. Si la persona usuaria corrigió algo, "
+     "prevalece su última indicación. Si un aspecto sigue sin definirse, señálalo como pendiente "
+     "en la introducción en lugar de presentarlo como una decisión confirmada."),
     MessagesPlaceholder("historial"),
     ("human", "Genera el PRD con la información acordada."),
 ])
