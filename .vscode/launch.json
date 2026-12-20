@@ -6,7 +6,10 @@
       "type": "debugpy",
       "request": "launch",
       "module": "streamlit",
-      "args": ["run", "app.py"],
+      "args": [
+        "run",
+        "app.py"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     },
@@ -15,6 +18,14 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/indexador.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Probar RAG",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/probar_rag.py",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     }
