@@ -10,7 +10,16 @@ from cadenas import (FuenteNoRecuperada, generar_documento_tecnico, generar_prd,
 from exportadores import documento_tecnico_a_markdown, historias_a_csv, prd_a_markdown
 from rag import BaseDocumentalNoDisponible, formatear_contexto, recuperar_contexto
 
-NOMBRES_FASE = {"producto": "Definición del producto", "tecnica": "Decisiones técnicas"}
+ESTILO_PASOS = """
+<style>
+.pasos {display: flex; gap: .5rem; margin: .25rem 0 1.25rem; flex-wrap: wrap;}
+.paso {flex: 1; min-width: 150px; padding: .55rem .8rem; border-radius: .75rem;
+       border: 1px solid #DCDDF3; background: #FFFFFF; color: #6B6F94; font-size: .9rem;}
+.paso b {display: block; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase;}
+.paso.hecho {background: #EEF0FF; color: #1E1B4B;}
+.paso.actual {background: #4F46E5; border-color: #4F46E5; color: #FFFFFF;}
+</style>
+"""
 
 
 def iniciar_estado() -> None:
@@ -149,19 +158,48 @@ def resumir_fase_tecnica() -> str:
                      for m in st.session_state.mensajes if m["fase"] == "tecnica")
 
 
-def generar_documento_tecnico_accion(llm: ChatGoogleGenerativeAI, api_key: str, k: int) -> None:
-    """Consulta el RAG y genera el documento técnico; si algo falla, conserva la versión anterior."""
+def dibujar_pasos() -> None:
+    """Muestra en qué punto del proceso está la sesión: pasos hechos, paso actual y pendientes."""
+    estado = st.session_state
+    pasos = [
+        ("1 · Idea", "Describe el producto", len(estado.mensajes) > 1),
+        ("2 · PRD", "Genera y corrige el PRD", estado.prd is not None),
+        ("3 · Decisiones técnicas", "Indica tecnologías y restricciones",
+         bool(estado.preferencias_tecnicas) or estado.documento_tecnico is not None),
+        ("4 · Documento técnico", "Consulta el corpus y descarga",
+         estado.documento_tecnico is not None and not estado.documento_tecnico_pendiente)]
+    # El paso actual es el primero sin completar; si están todos, no se resalta ninguno.
+    actual = next((i for i, (_, _, hecho) in enumerate(pasos) if not hecho), None)
+    bloques = []
+    for i, (titulo, detalle, hecho) in enumerate(pasos):
+        clase = "actual" if i == actual else "hecho" if hecho else ""
+        marca = "✓ " if hecho else ""
+        bloques.append(f'<div class="paso {clase}"><b>{marca}{titulo}</b>{detalle}</div>')
+    st.markdown(ESTILO_PASOS + f'<div class="pasos">{"".join(bloques)}</div>', unsafe_allow_html=True)
+
+
+def generar_documento_tecnico_accion(llm: ChatGoogleGenerativeAI, api_key: str, k: int,
+                                     avisar=lambda texto: None) -> None:
+    """Consulta el RAG y genera el documento técnico; si algo falla, conserva la versión anterior.
+
+    `avisar` recibe un texto por cada paso terminado, para enseñar el progreso en pantalla.
+    """
     estado = st.session_state
     estado.error = None
     estado.mensaje_fallido = None
     preferencias = resumir_fase_tecnica()
     try:
+        avisar("Planificando las búsquedas a partir del PRD y de tus decisiones…")
         consultas = planificar_consultas(estado.prd_markdown, preferencias, llm)
+        avisar(f"**{len(consultas)} búsquedas planificadas:** " + ", ".join(f"«{c}»" for c in consultas))
         documentos = recuperar_contexto(consultas, api_key, k, config.MAX_DOCUMENTOS_CONTEXTO)
+        avisar(f"**{len(documentos)} fichas recuperadas** del corpus (K = {k} por búsqueda, sin repetir)")
+        avisar("Redactando el documento técnico con esas fichas…")
         recuperadas = {documento.metadata["fuente"] for documento in documentos}
         documento_tecnico = generar_documento_tecnico(
             estado.prd_markdown, preferencias, formatear_contexto(documentos), llm, recuperadas)
         markdown = documento_tecnico_a_markdown(documento_tecnico)
+        avisar(f"**Documento redactado** con {len(documento_tecnico.fuentes)} fuentes citadas")
     except Exception as error:
         estado.error = explicar_error(error)
         return
@@ -210,6 +248,8 @@ with st.sidebar:
               disabled=st.session_state.prd is None,
               help="Exporta las historias del PRD actual para importarlas en Jira. No usa el modelo.")
     st.button("Vaciar sesión", width="stretch", on_click=vaciar_sesion)
+    # Hueco junto a los botones para el progreso de la generación: se ve aunque la página esté desplazada.
+    zona_progreso = st.container()
 
 # Modelo creado una vez leída la configuración.
 llm = None
@@ -222,13 +262,18 @@ if api_key.strip():
         max_retries=config.MAX_INTENTOS)
 
 if pulsar_prd and llm is not None:
-    with st.spinner("Generando el PRD..."):
+    with zona_progreso, st.spinner("Generando el PRD..."):
         generar_prd_accion(llm)
     st.rerun()
 
 if pulsar_tecnico and llm is not None:
-    with st.spinner("Consultando el corpus y generando el documento técnico..."):
-        generar_documento_tecnico_accion(llm, api_key.strip(), int(k))
+    # Panel con los pasos del RAG: se ve cuándo se planifica, se consulta el corpus y se redacta.
+    with zona_progreso, st.status("Generando el documento técnico…", expanded=True) as panel:
+        generar_documento_tecnico_accion(llm, api_key.strip(), int(k), avisar=st.write)
+        if st.session_state.error:
+            panel.update(label="No se ha podido generar el documento técnico", state="error")
+        else:
+            panel.update(label="Documento técnico generado", state="complete")
     st.rerun()
 
 if st.session_state.mensaje_exito:
@@ -237,12 +282,12 @@ if st.session_state.mensaje_exito:
 
 st.title("101_SpecLab")
 st.caption("Asistente para definir productos de software")
+dibujar_pasos()
 
 columna_chat, columna_archivos = st.columns([2, 1], gap="large")
 
 with columna_chat:
     st.subheader("Conversación")
-    st.caption(f"Fase actual: {NOMBRES_FASE[st.session_state.fase]}")
     ventana = st.container(height=520)
     for m in st.session_state.mensajes:
         ventana.chat_message(m["rol"]).markdown(m["contenido"])
@@ -300,11 +345,21 @@ with columna_archivos:
     st.divider()
     st.subheader("Fuentes recuperadas")
     if st.session_state.fuentes_recuperadas:
-        st.caption("Búsquedas: " + "; ".join(f"«{c}»" for c in st.session_state.consultas_rag))
-        for numero, fuente in enumerate(st.session_state.fuentes_recuperadas, 1):
-            with st.expander(f"Documento {numero} · {fuente['fuente']}"):
-                st.caption(f"Distancia {fuente['distancia']} · búsqueda «{fuente['consulta']}» · "
-                           + ("citada en el documento" if fuente["citada"] else "no citada"))
+        fuentes = st.session_state.fuentes_recuperadas
+        citadas = sum(fuente["citada"] for fuente in fuentes)
+        st.caption(f"{len(fuentes)} fichas recuperadas, {citadas} citadas en el documento. "
+                   "Búsquedas: " + "; ".join(f"«{c}»" for c in st.session_state.consultas_rag))
+        for numero, fuente in enumerate(fuentes, 1):
+            icono = ":material/check_circle:" if fuente["citada"] else ":material/radio_button_unchecked:"
+            with st.expander(f"Documento {numero} · {fuente['fuente']}", icon=icono):
+                if fuente["citada"]:
+                    st.badge("Citada", icon=":material/check:", color="green")
+                else:
+                    st.badge("No citada", color="gray")
+                # La distancia coseno va de 0 (idéntico) a 2; para leerla, se muestra 1 - distancia.
+                similitud = min(max(1 - float(fuente["distancia"]), 0.0), 1.0)
+                st.progress(similitud, text=f"Similitud con la búsqueda: {similitud:.0%}")
+                st.caption(f"Encontrada con la búsqueda «{fuente['consulta']}»")
                 st.text(fuente["extracto"] + "…")
     else:
         st.caption("Aparecerán al generar el documento técnico.")

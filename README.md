@@ -200,6 +200,7 @@ El botón «Generar CSV de historias» crea `historias_usuario.csv` a partir del
 | `indexador.py` | Carga, embeddings e indexación del corpus, separados de la interfaz. |
 | `probar_rag.py` | Comprobación de la recuperación desde la terminal. |
 | `exportadores.py` | Conversión a Markdown y a CSV sin llamar al modelo. |
+| `.streamlit/config.toml` | Tema visual de la interfaz (colores, bordes y barra lateral). |
 | `corpus/` | 46 fichas técnicas de referencia. |
 | `chroma_db/` | Índice vectorial generado por `indexador.py`. |
 | `plantillas/` | Plantillas de especificación, plan y tareas, incluidas en la plantilla de la práctica. |

@@ -1,0 +1,14 @@
+# Tema visual de SpecLab. Streamlit lo lee al arrancar, también en Streamlit Cloud.
+[theme]
+base = "light"
+primaryColor = "#4F46E5"              # Índigo: botones, enlaces y elementos activos.
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F2FB"  # Barra lateral, campos y desplegables.
+textColor = "#1E1B4B"
+linkColor = "#4F46E5"
+borderColor = "#DCDDF3"
+baseRadius = "large"                  # Esquinas más redondeadas que las de serie.
+font = "sans-serif"
+
+[theme.sidebar]
+backgroundColor = "#EEF0FF"
