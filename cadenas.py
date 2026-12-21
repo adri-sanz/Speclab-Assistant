@@ -1,3 +1,4 @@
+import re
 from time import perf_counter
 
 from langchain_core.messages import BaseMessage
@@ -11,6 +12,18 @@ from prompts import (CONSULTAS_RAG_PROMPT, CONVERSACION_PRODUCTO_PROMPT, CONVERS
 
 class FuenteNoRecuperada(ValueError):
     """El documento técnico cita una fuente que no estaba en el contexto recuperado."""
+
+
+def normalizar_fuente(texto: str) -> str:
+    """Deja solo la ruta de la ficha aunque el modelo copie la etiqueta entera.
+
+    Por ejemplo, «[Fuente: corpus/03_frontend/react.md]» o «`03_frontend/react.md`»
+    quedan como «03_frontend/react.md».
+    """
+    ruta = texto.strip().strip("`'\"«»").strip()
+    ruta = re.sub(r"^\[?\s*fuente\s*:\s*", "", ruta, flags=re.IGNORECASE)
+    ruta = ruta.rstrip("]").strip().strip("`'\"«»").strip()
+    return ruta.removeprefix("corpus/")
 
 
 def responder_conversacion(mensaje: str, historial: list[BaseMessage], fase: str,
@@ -72,7 +85,7 @@ def generar_documento_tecnico(prd_markdown: str, preferencias: str, contexto: st
         "preferencias": preferencias or "No se han expresado preferencias técnicas.",
         "contexto": contexto or "No se ha recuperado contexto del corpus."})
     for fuente in documento.fuentes:
-        fuente.fuente = fuente.fuente.strip().removeprefix("corpus/")
+        fuente.fuente = normalizar_fuente(fuente.fuente)
     if fuentes_permitidas is not None:
         ajenas = [f.fuente for f in documento.fuentes if f.fuente not in fuentes_permitidas]
         if ajenas:

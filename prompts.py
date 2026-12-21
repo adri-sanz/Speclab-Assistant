@@ -62,7 +62,8 @@ DOCUMENTO_TECNICO_PROMPT = ChatPromptTemplate.from_messages([
      "Devuelve solamente datos que cumplan el esquema solicitado. El estado de cada tecnología "
      "es «confirmada» si la persona usuaria la ha elegido, «propuesta» si la recomiendas tú y "
      "«pendiente» si falta decidirla. En fuentes cita solo rutas que aparezcan en las etiquetas "
-     "[Fuente: ...] del contexto, copiadas exactamente, y explica para qué se han usado."),
+     "[Fuente: ...] del contexto, copiadas exactamente y sin la etiqueta (por ejemplo, "
+     "«03_frontend/react.md»), y explica para qué se han usado."),
     ("human", "PRD:\n{prd}\n\nPreferencias y restricciones expresadas durante la conversación:\n"
      "{preferencias}\n\nContexto técnico recuperado:\n{contexto}"),
 ])
